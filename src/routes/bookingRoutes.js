@@ -10,7 +10,7 @@ const {
   reschedule,
   cancel,
   complete,
-} = require("../controllers/booking.controller");
+} = require("../controllers/bookingController");
 
 const {
   createBookingValidator,
@@ -18,7 +18,7 @@ const {
   confirmBookingValidator,
   rescheduleBookingValidator,
   cancelBookingValidator,
-} = require("../validators/booking.validator");
+} = require("../validators/bookingValidator");
 
 const { protect } = require("../middleware/authMiddleware");
 const { requireAdmin } = require("../middleware/adminMiddleware");

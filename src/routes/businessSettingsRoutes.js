@@ -5,14 +5,14 @@ const {
   createSettings,
   updateSettings,
   updateLocation,
-} = require("../controllers/businessSettings.controller");
+} = require("../controllers/businessSettingsController");
 
 const {
   validate,
   createBusinessSettingsValidator,
   updateBusinessSettingsValidator,
   updateShopLocationValidator,
-} = require("../validators/businessSettings.validator");
+} = require("../validators/businessSettingsValidator");
 
 const { protect } = require("../middleware/authMiddleware");
 const { requireAdmin } = require("../middleware/adminMiddleware");

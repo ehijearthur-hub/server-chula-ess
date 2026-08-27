@@ -3,7 +3,7 @@ const {
   createBusinessSettings,
   updateBusinessSettings,
   updateShopLocation,
-} = require("../services/businessSettings.service");
+} = require("../services/businessSettingsService");
 
 const { success } = require("../utils/response");
 const { asyncHandler } = require("../utils/helpers");

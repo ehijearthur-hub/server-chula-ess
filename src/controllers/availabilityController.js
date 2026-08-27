@@ -5,7 +5,7 @@ const {
   updateAvailability,
   deleteAvailability,
   checkSlotAvailability,
-} = require("../services/availability.service");
+} = require("../services/availabilityService");
 
 const { success } = require("../utils/response");
 const { asyncHandler } = require("../utils/helpers");
@@ -18,12 +18,7 @@ const { asyncHandler } = require("../utils/helpers");
 const create = asyncHandler(async (req, res) => {
   const availability = await createAvailability(req.body);
 
-  return success(
-    res,
-    201,
-    "Availability created successfully",
-    availability
-  );
+  return success(res, 201, "Availability created successfully", availability);
 });
 
 // ============================================
@@ -32,16 +27,9 @@ const create = asyncHandler(async (req, res) => {
 // ============================================
 
 const getByDate = asyncHandler(async (req, res) => {
-  const availability = await getAvailabilityByDate(
-    req.params.date
-  );
+  const availability = await getAvailabilityByDate(req.params.date);
 
-  return success(
-    res,
-    200,
-    "Availability retrieved successfully",
-    availability
-  );
+  return success(res, 200, "Availability retrieved successfully", availability);
 });
 
 // ============================================
@@ -56,7 +44,7 @@ const getAll = asyncHandler(async (req, res) => {
     res,
     200,
     "Availability records retrieved successfully",
-    availability
+    availability,
   );
 });
 
@@ -66,11 +54,7 @@ const getAll = asyncHandler(async (req, res) => {
 // ============================================
 
 const checkSlot = asyncHandler(async (req, res) => {
-  const {
-    date,
-    startTime,
-    endTime,
-  } = req.query;
+  const { date, startTime, endTime } = req.query;
 
   const result = await checkSlotAvailability({
     date,
@@ -81,10 +65,8 @@ const checkSlot = asyncHandler(async (req, res) => {
   return success(
     res,
     200,
-    result.available
-      ? "Time slot is available"
-      : "Time slot is not available",
-    result
+    result.available ? "Time slot is available" : "Time slot is not available",
+    result,
   );
 });
 
@@ -94,17 +76,9 @@ const checkSlot = asyncHandler(async (req, res) => {
 // ============================================
 
 const update = asyncHandler(async (req, res) => {
-  const availability = await updateAvailability(
-    req.params.id,
-    req.body
-  );
+  const availability = await updateAvailability(req.params.id, req.body);
 
-  return success(
-    res,
-    200,
-    "Availability updated successfully",
-    availability
-  );
+  return success(res, 200, "Availability updated successfully", availability);
 });
 
 // ============================================
@@ -115,11 +89,7 @@ const update = asyncHandler(async (req, res) => {
 const remove = asyncHandler(async (req, res) => {
   await deleteAvailability(req.params.id);
 
-  return success(
-    res,
-    200,
-    "Availability deleted successfully"
-  );
+  return success(res, 200, "Availability deleted successfully");
 });
 
 module.exports = {

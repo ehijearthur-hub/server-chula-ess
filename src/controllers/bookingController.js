@@ -7,7 +7,7 @@
     rescheduleBooking,
     cancelBooking,
     completeBooking,
-    } = require("../services/booking.service");
+    } = require("../services/bookingService");
 
     const { success } = require("../utils/response");
     const { asyncHandler } = require("../utils/helpers");

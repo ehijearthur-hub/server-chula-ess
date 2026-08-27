@@ -10,7 +10,7 @@ const {
   createServiceValidator,
   updateServiceValidator,
   serviceIdValidator,
-} = require("../validators/service.validator");
+} = require("../validators/serviceValidator");
 
 const {
   create,
@@ -19,7 +19,7 @@ const {
   getOne,
   update,
   deactivate,
-} = require("../controllers/service.controller");
+} = require("../controllers/serviceController");
 
 // ============================================
 // PUBLIC ROUTES

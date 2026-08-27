@@ -8,10 +8,10 @@ const cors = require("cors");
 const helmet = require("helmet");
 
 const authRoutes = require("./routes/authRoutes");
-const serviceRoutes = require("./routes/service.routes");
-const availabilityRoutes = require("./routes/availability.routes");
-const bookingRoutes = require("./routes/booking.routes");
-const businessSettingsRoutes = require("./routes/businessSettings.routes");
+const serviceRoutes = require("./routes/serviceRoutes");
+const availabilityRoutes = require("./routes/availabilityRoutes");
+const bookingRoutes = require("./routes/bookingRoutes");
+const businessSettingsRoutes = require("./routes/businessSettingsRoutes");
 
 const notFound = require("./middleware/notFoundMiddleware");
 const errorHandler = require("./middleware/errorMiddleware");

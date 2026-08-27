@@ -11,7 +11,7 @@ const {
   updateAvailabilityValidator,
   availabilityIdValidator,
   checkSlotValidator,
-} = require("../validators/availability.validator");
+} = require("../validators/availabilityValidator");
 
 const {
   create,
@@ -20,7 +20,7 @@ const {
   checkSlot,
   update,
   remove,
-} = require("../controllers/availability.controller");
+} = require("../controllers/availabilityController");
 
 // ============================================
 // PUBLIC ROUTES

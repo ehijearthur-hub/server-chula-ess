@@ -5,7 +5,7 @@ const {
   getServiceById,
   updateService,
   deactivateService,
-} = require("../services/service.service");
+} = require("../services/serviceService");
 
 const { success } = require("../utils/response");
 const { asyncHandler } = require("../utils/helpers");
