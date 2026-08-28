@@ -12,6 +12,7 @@ const serviceRoutes = require("./routes/serviceRoutes");
 const availabilityRoutes = require("./routes/availabilityRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
 const businessSettingsRoutes = require("./routes/businessSettingsRoutes");
+const testimonialRoutes = require("./routes/testimonialRoutes")
 
 const notFound = require("./middleware/notFoundMiddleware");
 const errorHandler = require("./middleware/errorMiddleware");
@@ -74,6 +75,9 @@ app.use("/api/bookings", bookingRoutes);
 // ============================================
 // ERROR HANDLING
 // ============================================
+
+//Testimonial
+app.use('/testimonials', testimonialRoutes);
 
 // Must come AFTER all routes
 app.use('/cart', cartRoutes);
