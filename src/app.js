@@ -7,18 +7,20 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 
+// Routes
 const authRoutes = require("./routes/authRoutes");
 const serviceRoutes = require("./routes/serviceRoutes");
 const availabilityRoutes = require("./routes/availabilityRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
 const businessSettingsRoutes = require("./routes/businessSettingsRoutes");
+const productRoutes = require("./routes/productRoutes");
+const cartRoutes = require("./routes/cartRoutes");
+const orderRoutes = require("./routes/orderRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
 
+// Middleware
 const notFound = require("./middleware/notFoundMiddleware");
 const errorHandler = require("./middleware/errorMiddleware");
-
-// Import the  router
-const cartRoutes = require('./routes/cartRoutes');
-const productRoutes = require('./routes/productRoutes')
 
 const app = express();
 
@@ -27,7 +29,6 @@ const app = express();
 // ============================================
 
 app.use(helmet());
-
 app.use(cors());
 
 app.use(
@@ -63,24 +64,29 @@ app.use("/api/services", serviceRoutes);
 app.use("/api/availability", availabilityRoutes);
 
 // Business Settings
-app.use(
-  "/api/business-settings",
-  businessSettingsRoutes
-);
+app.use("/api/business-settings", businessSettingsRoutes);
 
 // Bookings
 app.use("/api/bookings", bookingRoutes);
+
+// Products
+app.use("/api/products", productRoutes);
+
+// Cart
+app.use("/api/cart", cartRoutes);
+
+// Orders
+app.use("/api/orders", orderRoutes);
+
+// Payments
+app.use("/api/payments", paymentRoutes);
 
 // ============================================
 // ERROR HANDLING
 // ============================================
 
 // Must come AFTER all routes
-app.use('/cart', cartRoutes);
-app.use('/products', productRoutes);
-
 app.use(notFound);
-
 app.use(errorHandler);
 
 // ============================================
