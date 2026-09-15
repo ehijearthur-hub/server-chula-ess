@@ -1,94 +1,159 @@
-// services/cart.service.js
+const Cart = require("../models/Cart");
+const Product = require("../models/Product");
 
-const Cart = require('../models/Cart');
-const Product = require('../models/Product');
-// const AppError = require('../utils/appError'); // optional custom error class
-
-// Get customer's cart
+// ============================================
+// GET CUSTOMER'S CART
+// ============================================
 exports.getCart = async (customerId) => {
-  const cart = await Cart.findOne({ customer: customerId }).populate('items.product');
+  const cart = await Cart.findOne({
+    customer: customerId,
+  }).populate("items.product");
+
   if (!cart) {
     return { items: [] };
   }
+
   return cart;
 };
 
-// Add product to cart
+// ============================================
+// ADD PRODUCT TO CART
+// ============================================
 exports.addToCart = async (customerId, productId, quantity) => {
   const product = await Product.findById(productId);
-  if (!product) throw new AppError('Product not found', 404);
+
+  if (!product) {
+    throw new Error("Product not found");
+  }
 
   if (quantity > product.stock) {
-    throw new AppError('Requested quantity exceeds available stock', 400);
+    throw new Error("Requested quantity exceeds available stock");
   }
 
-  let cart = await Cart.findOne({ customer: customerId });
+  let cart = await Cart.findOne({
+    customer: customerId,
+  });
+
   if (!cart) {
-    cart = new Cart({ customer: customerId, items: [] });
+    cart = new Cart({
+      customer: customerId,
+      items: [],
+    });
   }
 
-  const existingItem = cart.items.find(item => item.product.toString() === productId);
+  const existingItem = cart.items.find(
+    (item) => item.product.toString() === productId
+  );
+
   if (existingItem) {
     const newQuantity = existingItem.quantity + quantity;
+
     if (newQuantity > product.stock) {
-      throw new AppError('Requested quantity exceeds available stock', 400);
+      throw new Error("Requested quantity exceeds available stock");
     }
+
     existingItem.quantity = newQuantity;
   } else {
-    cart.items.push({ product: productId, quantity });
+    cart.items.push({
+      product: productId,
+      quantity,
+    });
   }
 
   await cart.save();
-  return cart.populate('items.product');
+  return cart.populate("items.product");
 };
 
-// Update product quantity in cart
+// ============================================
+// UPDATE PRODUCT QUANTITY IN CART
+// ============================================
 exports.updateCartItem = async (customerId, productId, quantity) => {
   const product = await Product.findById(productId);
-  if (!product) throw new AppError('Product not found', 404);
 
-  if (quantity > product.stock) {
-    throw new AppError('Requested quantity exceeds available stock', 400);
+  if (!product) {
+    throw new Error("Product not found");
   }
 
-  const cart = await Cart.findOne({ customer: customerId });
-  if (!cart) throw new AppError('Cart not found', 404);
+  if (quantity > product.stock) {
+    throw new Error("Requested quantity exceeds available stock");
+  }
 
-  const item = cart.items.find(i => i.product.toString() === productId);
-  if (!item) throw new AppError('Product not in cart', 404);
+  const cart = await Cart.findOne({
+    customer: customerId,
+  });
+
+  if (!cart) {
+    throw new Error("Cart not found");
+  }
+
+  const item = cart.items.find(
+    (item) => item.product.toString() === productId
+  );
+
+  if (!item) {
+    throw new Error("Product not in cart");
+  }
 
   item.quantity = quantity;
   await cart.save();
-  return cart.populate('items.product');
+
+  return cart.populate("items.product");
 };
 
-// Remove product from cart
+// ============================================
+// REMOVE PRODUCT FROM CART
+// ============================================
 exports.removeCartItem = async (customerId, productId) => {
-  const cart = await Cart.findOne({ customer: customerId });
-  if (!cart) throw new AppError('Cart not found', 404);
+  const cart = await Cart.findOne({
+    customer: customerId,
+  });
 
-  cart.items = cart.items.filter(i => i.product.toString() !== productId);
+  if (!cart) {
+    throw new Error("Cart not found");
+  }
+
+  cart.items = cart.items.filter(
+    (item) => item.product.toString() !== productId
+  );
+
   await cart.save();
-  return cart.populate('items.product');
+  return cart.populate("items.product");
 };
 
-// Clear cart
+// ============================================
+// CLEAR CART
+// ============================================
 exports.clearCart = async (customerId) => {
-  const cart = await Cart.findOne({ customer: customerId });
-  if (!cart) return;
+  const cart = await Cart.findOne({
+    customer: customerId,
+  });
+
+  if (!cart) {
+    return;
+  }
 
   cart.items = [];
   await cart.save();
 };
 
-// Calculate cart totals
+// ============================================
+// CALCULATE CART TOTALS
+// ============================================
 exports.calculateTotals = async (customerId) => {
-  const cart = await Cart.findOne({ customer: customerId }).populate('items.product');
-  if (!cart) throw new AppError('Cart not found', 404);
+  const cart = await Cart.findOne({
+    customer: customerId,
+  }).populate("items.product");
+
+  if (!cart) {
+    throw new Error("Cart not found");
+  }
 
   const total = cart.items.reduce((sum, item) => {
     return sum + item.product.price * item.quantity;
   }, 0);
 
-  return { total, items: cart.items };
+  return {
+    total,
+    items: cart.items,
+  };
 };
