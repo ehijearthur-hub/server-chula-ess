@@ -1,11 +1,10 @@
-// controllers/product.controller.js
-
-const productService = require('../services/productService');
+const productService = require("../services/productService");
 
 // PUBLIC: Get all available wigs/products
 exports.getProducts = async (req, res, next) => {
   try {
     const products = await productService.getProducts();
+
     res.json(products);
   } catch (error) {
     next(error);
@@ -16,7 +15,9 @@ exports.getProducts = async (req, res, next) => {
 exports.getProductById = async (req, res, next) => {
   try {
     const { productId } = req.params;
+
     const product = await productService.getProductById(productId);
+
     res.json(product);
   } catch (error) {
     next(error);
@@ -27,8 +28,13 @@ exports.getProductById = async (req, res, next) => {
 exports.createProduct = async (req, res, next) => {
   try {
     const productData = req.body;
-    const file = req.file; // handled by upload middleware if present
-    const newProduct = await productService.createProduct(productData, file);
+    const file = req.file;
+
+    const newProduct = await productService.createProduct(
+      productData,
+      file
+    );
+
     res.status(201).json(newProduct);
   } catch (error) {
     next(error);
@@ -39,9 +45,16 @@ exports.createProduct = async (req, res, next) => {
 exports.updateProduct = async (req, res, next) => {
   try {
     const { productId } = req.params;
+
     const updateData = req.body;
-    const file = req.file; // optional new media upload
-    const updatedProduct = await productService.updateProduct(productId, updateData, file);
+    const file = req.file;
+
+    const updatedProduct = await productService.updateProduct(
+      productId,
+      updateData,
+      file
+    );
+
     res.json(updatedProduct);
   } catch (error) {
     next(error);
@@ -52,7 +65,9 @@ exports.updateProduct = async (req, res, next) => {
 exports.deleteProduct = async (req, res, next) => {
   try {
     const { productId } = req.params;
+
     await productService.deleteProduct(productId);
+
     res.status(204).send();
   } catch (error) {
     next(error);
