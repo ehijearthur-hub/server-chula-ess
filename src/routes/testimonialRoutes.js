@@ -5,4 +5,4 @@ const testimonialController = require('../controllers/testimonialController')
 router.get('/', testimonialController.getTestimonials);
 router.post('/', testimonialController.addTestimonial);
 
-exports = router;
+module.exports = router;
