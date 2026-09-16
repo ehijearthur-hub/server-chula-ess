@@ -1,8 +1,8 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const testimonialController = require('../controllers/testimonialController')
+const testimonialController = require("../controllers/testimonialController");
 
-router.get('/', testimonialController.getTestimonials);
-router.post('/', testimonialController.addTestimonial);
+router.get("/", testimonialController.getTestimonials);
+router.post("/", testimonialController.addTestimonial);
 
-exports = router;
+module.exports = router;

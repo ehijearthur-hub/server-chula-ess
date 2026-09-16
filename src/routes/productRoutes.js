@@ -1,22 +1,24 @@
-const express = require('express');
+const express = require("express");
 
 const router = express.Router();
 
-const productController = require('../controllers/productController');
-const upload = require('../middleware/uploadMiddleware');
-const { protect } = require('../middleware/authMiddleware');
-const { requireAdmin } = require('../middleware/adminMiddleware');
+const productController = require("../controllers/productController");
+
+const upload = require("../middleware/uploadMiddleware");
+
+const { protect } = require("../middleware/authMiddleware");
+
+const { requireAdmin } = require("../middleware/adminMiddleware");
 
 // ===============================
 // PUBLIC PRODUCT ROUTES
 // ===============================
 
 // Get all available wigs/products
-router.get('/', productController.getProducts);
+router.get("/", productController.getProducts);
 
 // Get a single wig/product by ID
-router.get('/:productId', productController.getProductById);
-
+router.get("/:productId", productController.getProductById);
 
 // ===============================
 // ADMIN PRODUCT ROUTES
@@ -24,25 +26,25 @@ router.get('/:productId', productController.getProductById);
 
 // Create/upload a new wig/product
 router.post(
-  '/',
+  "/",
   protect,
   requireAdmin,
-  upload.array('media', 10),
+  upload.single("media"),
   productController.createProduct
 );
 
 // Update an existing wig/product
 router.patch(
-  '/:id',
+  "/:productId",
   protect,
   requireAdmin,
-  upload.array('media', 10),
+  upload.single("media"),
   productController.updateProduct
 );
 
 // Delete/remove a wig/product
 router.delete(
-  '/:id',
+  "/:productId",
   protect,
   requireAdmin,
   productController.deleteProduct
