@@ -1,9 +1,13 @@
 const axios = require("axios");
 const mongoose = require("mongoose");
+
 const Payment = require("../models/Payment");
 const Order = require("../models/Order");
 const Product = require("../models/Product");
 const Cart = require("../models/Cart");
+const User = require("../models/User");
+
+const emailService = require("./emailService");
 
 const PAYSTACK_BASE_URL = "https://api.paystack.co";
 
@@ -20,10 +24,11 @@ exports.initializePayment = async ({
   const amountInKobo = Math.round(amountInNaira * 100);
 
   // Generate a unique reference
-  const reference = `CHULA_${Date.now()}_${Math.floor(Math.random() * 1000000)}`;
+  const reference = `CHULA_${Date.now()}_${Math.floor(
+    Math.random() * 1000000
+  )}`;
 
   // Initialize transaction with Paystack
-  // We store items + delivery in metadata so we can create the Order later
   const response = await axios.post(
     `${PAYSTACK_BASE_URL}/transaction/initialize`,
     {
@@ -31,6 +36,7 @@ exports.initializePayment = async ({
       amount: amountInKobo,
       reference,
       currency: "NGN",
+
       metadata: {
         customerId: customerId.toString(),
         items: checkoutData.items,
@@ -65,7 +71,7 @@ exports.initializePayment = async ({
   return {
     paymentId: payment._id,
     reference: payment.reference,
-    amount: amountInNaira, // return in Naira for frontend
+    amount: amountInNaira,
     currency: "NGN",
     accessCode: payment.accessCode,
     authorizationUrl: payment.authorizationUrl,
@@ -73,9 +79,12 @@ exports.initializePayment = async ({
 };
 
 // ============================================
-// VERIFY PAYMENT (with MongoDB Transaction)
+// VERIFY PAYMENT
 // ============================================
-exports.verifyPayment = async ({ reference, customerId }) => {
+exports.verifyPayment = async ({
+  reference,
+  customerId,
+}) => {
   // 1. Find the payment
   const payment = await Payment.findOne({
     reference,
@@ -86,9 +95,12 @@ exports.verifyPayment = async ({ reference, customerId }) => {
     throw new Error("Payment not found");
   }
 
-  // 2. If already paid, return existing order (idempotent)
+  // 2. Idempotency protection
+  // If payment has already been verified and linked
+  // to an order, do not create another order.
   if (payment.status === "Paid" && payment.order) {
     const existingOrder = await Order.findById(payment.order);
+
     return {
       payment,
       order: existingOrder,
@@ -106,54 +118,72 @@ exports.verifyPayment = async ({ reference, customerId }) => {
     }
   );
 
-  const paystackData = response.data.data;
+  const paystackData = response.data?.data;
 
   // 4. Make sure Paystack says the payment was successful
-  if (!response.data.status || paystackData.status !== "success") {
+  if (
+    !response.data?.status ||
+    !paystackData ||
+    paystackData.status !== "success"
+  ) {
     payment.status = "Failed";
     payment.gatewayResponse = response.data;
+
     await payment.save();
+
     throw new Error("Payment verification failed");
   }
 
-  // 5. Make sure the amount paid matches the expected amount
+  // 5. Confirm the amount paid matches
   if (paystackData.amount !== payment.amount) {
-    throw new Error("Payment amount does not match the expected amount");
+    throw new Error(
+      "Payment amount does not match the expected amount"
+    );
   }
 
-  // 6. Get checkout data from Paystack metadata
+  // 6. Get checkout information from Paystack metadata
   const metadata = paystackData.metadata || {};
+
   const items = metadata.items || [];
   const delivery = metadata.delivery || {};
 
   if (!items.length || !delivery.address) {
-    throw new Error("Invalid payment metadata. Cannot create order.");
+    throw new Error(
+      "Invalid payment metadata. Cannot create order."
+    );
   }
 
   // ============================================
   // START MONGODB TRANSACTION
   // ============================================
+
   const session = await mongoose.startSession();
   session.startTransaction();
 
   try {
-    // 7. ATOMIC STOCK REDUCTION for every product
+    // ============================================
+    // 7. ATOMIC STOCK REDUCTION
+    // ============================================
+
     for (const item of items) {
-      const updatedProduct = await Product.findOneAndUpdate(
-        {
-          _id: item.product,
-          stock: { $gte: item.quantity },
-          isAvailable: true,
-          is_deleted: false,
-        },
-        {
-          $inc: { stock: -item.quantity },
-        },
-        {
-          new: true,
-          session,
-        }
-      );
+      const updatedProduct =
+        await Product.findOneAndUpdate(
+          {
+            _id: item.product,
+            stock: { $gte: item.quantity },
+            isAvailable: true,
+            is_deleted: false,
+          },
+          {
+            $inc: {
+              stock: -item.quantity,
+            },
+          },
+          {
+            new: true,
+            session,
+          }
+        );
 
       if (!updatedProduct) {
         throw new Error(
@@ -162,12 +192,22 @@ exports.verifyPayment = async ({ reference, customerId }) => {
       }
     }
 
-    // 8. Calculate totals
-    const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
+    // ============================================
+    // 8. CALCULATE TOTALS
+    // ============================================
+
+    const subtotal = items.reduce(
+      (sum, item) => sum + item.subtotal,
+      0
+    );
+
     const deliveryFee = metadata.deliveryFee || 0;
     const totalAmount = subtotal + deliveryFee;
 
-    // 9. Create the Order
+    // ============================================
+    // 9. CREATE ORDER
+    // ============================================
+
     const [order] = await Order.create(
       [
         {
@@ -183,37 +223,102 @@ exports.verifyPayment = async ({ reference, customerId }) => {
           status: "Paid",
         },
       ],
-      { session }
+      {
+        session,
+      }
     );
 
-    // 10. Update Payment
+    // ============================================
+    // 10. UPDATE PAYMENT
+    // ============================================
+
     payment.status = "Paid";
     payment.order = order._id;
-    payment.paidAt = new Date(paystackData.paid_at || Date.now());
-    payment.channel = paystackData.channel || null;
-    payment.gatewayResponse = response.data;
-    await payment.save({ session });
 
-    // 11. Clear the customer's cart
-    await Cart.findOneAndUpdate(
-      { customer: customerId },
-      { $set: { items: [] } },
-      { session }
+    payment.paidAt = new Date(
+      paystackData.paid_at || Date.now()
     );
 
-    // 12. COMMIT the transaction
+    payment.channel = paystackData.channel || null;
+    payment.gatewayResponse = response.data;
+
+    await payment.save({
+      session,
+    });
+
+    // ============================================
+    // 11. CLEAR CUSTOMER CART
+    // ============================================
+
+    await Cart.findOneAndUpdate(
+      {
+        customer: customerId,
+      },
+      {
+        $set: {
+          items: [],
+        },
+      },
+      {
+        session,
+      }
+    );
+
+    // ============================================
+    // 12. COMMIT TRANSACTION
+    // ============================================
+
     await session.commitTransaction();
     session.endSession();
+
+    // ============================================
+    // 13. SEND ORDER CONFIRMATION EMAIL
+    // ============================================
+
+    try {
+      const customer =
+        await User.findById(customerId).select(
+          "fullname email"
+        );
+
+      if (customer && customer.email) {
+        await emailService.sendOrderConfirmationEmail({
+          customerName: customer.fullname,
+          customerEmail: customer.email,
+          order,
+        });
+      } else {
+        console.error(
+          "Order confirmation email skipped: customer email not found"
+        );
+      }
+    } catch (emailError) {
+      // The order/payment has already succeeded.
+      // An email failure must not undo the transaction.
+      console.error(
+        "Order confirmation email failed:",
+        emailError
+      );
+    }
+
+    // ============================================
+    // 14. RETURN RESULT
+    // ============================================
 
     return {
       payment,
       order,
-      message: "Payment verified and order created successfully",
+      message:
+        "Payment verified and order created successfully",
     };
   } catch (error) {
-    // Something failed → ROLLBACK everything
+    // ============================================
+    // ROLLBACK TRANSACTION
+    // ============================================
+
     await session.abortTransaction();
     session.endSession();
+
     throw error;
   }
 };
@@ -222,9 +327,13 @@ exports.verifyPayment = async ({ reference, customerId }) => {
 // GET PAYMENT BY REFERENCE
 // ============================================
 exports.getPaymentByReference = async (reference) => {
-  const payment = await Payment.findOne({ reference }).populate("order");
+  const payment = await Payment.findOne({
+    reference,
+  }).populate("order");
+
   if (!payment) {
     throw new Error("Payment not found");
   }
+
   return payment;
 };
