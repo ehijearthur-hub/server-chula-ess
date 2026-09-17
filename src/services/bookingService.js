@@ -5,6 +5,7 @@ const Service = require("../models/Service");
 const BusinessSettings = require("../models/BusinessSettings");
 
 const { checkSlotAvailability } = require("./availabilityService");
+const emailService = require("./emailService");
 
 // ============================================
 // CONSTANTS / HELPERS
@@ -68,10 +69,9 @@ const minutesToTime = (minutes) => {
   const hours = Math.floor(minutes / 60);
   const remainingMinutes = minutes % 60;
 
-  return `${String(hours).padStart(2, "0")}:${String(remainingMinutes).padStart(
-    2,
-    "0",
-  )}`;
+  return `${String(hours).padStart(2, "0")}:${String(
+    remainingMinutes
+  ).padStart(2, "0")}`;
 };
 
 /**
@@ -81,6 +81,71 @@ const createError = (message, statusCode = 400) => {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
+};
+
+// ============================================
+// BOOKING EMAIL HELPERS
+// ============================================
+
+/**
+ * Reload a booking with the customer and services
+ * populated so the email service receives complete data.
+ */
+const getBookingForEmail = async (bookingId) => {
+  return Booking.findById(bookingId)
+    .populate("customer", "fullname email phoneNumber")
+    .populate(
+      "services",
+      "name description price duration category"
+    );
+};
+
+/**
+ * Send booking email without allowing an email
+ * failure to break the booking operation.
+ */
+const sendBookingEmailSafely = async (
+  emailType,
+  booking
+) => {
+  try {
+    if (!booking || !booking.customer || !booking.customer.email) {
+      console.error(
+        `Booking ${emailType} email skipped: customer email not found`
+      );
+
+      return;
+    }
+
+    const emailData = {
+      customerName: booking.customer.fullname,
+      customerEmail: booking.customer.email,
+      booking,
+    };
+
+    if (emailType === "confirmed") {
+      await emailService.sendBookingConfirmedEmail(
+        emailData
+      );
+    }
+
+    if (emailType === "rescheduled") {
+      await emailService.sendBookingRescheduledEmail(
+        emailData
+      );
+    }
+
+    if (emailType === "cancelled") {
+      await emailService.sendBookingCancelledEmail(
+        emailData
+      );
+    }
+  } catch (emailError) {
+    console.error(
+      `Booking ${emailType} email failed:`,
+      emailError
+    );
+  }
 };
 
 // ============================================
@@ -150,7 +215,7 @@ const getSelectedServices = async (serviceIds) => {
   if (inactiveService) {
     throw createError(
       `Service "${inactiveService.name}" is currently unavailable`,
-      400,
+      400
     );
   }
 
@@ -177,12 +242,12 @@ const getSelectedServices = async (serviceIds) => {
 const calculateBookingDetails = (services) => {
   const totalDuration = services.reduce(
     (total, service) => total + service.duration,
-    0,
+    0
   );
 
   const totalPrice = services.reduce(
     (total, service) => total + service.price,
-    0,
+    0
   );
 
   return {
@@ -209,7 +274,7 @@ const calculateEndTime = (startTime, totalDuration) => {
   if (endMinutes > 23 * 60 + 59) {
     throw createError(
       "Appointment would extend beyond the end of the day",
-      400,
+      400
     );
   }
 
@@ -274,7 +339,10 @@ const getBusinessSettings = async () => {
   });
 
   if (!settings) {
-    throw createError("Business settings have not been configured", 500);
+    throw createError(
+      "Business settings have not been configured",
+      500
+    );
   }
 
   return settings;
@@ -295,7 +363,10 @@ const getBusinessSettings = async () => {
  */
 const resolveServiceLocation = async (serviceType, serviceLocation) => {
   if (!["Home", "Shop"].includes(serviceType)) {
-    throw createError("Service type must be either Home or Shop", 400);
+    throw createError(
+      "Service type must be either Home or Shop",
+      400
+    );
   }
 
   const settings = await getBusinessSettings();
@@ -306,18 +377,30 @@ const resolveServiceLocation = async (serviceType, serviceLocation) => {
 
   if (serviceType === "Home") {
     if (!settings.homeServiceEnabled) {
-      throw createError("Home Service is currently unavailable", 400);
+      throw createError(
+        "Home Service is currently unavailable",
+        400
+      );
     }
 
     if (!serviceLocation) {
-      throw createError("Service location is required for Home Service", 400);
+      throw createError(
+        "Service location is required for Home Service",
+        400
+      );
     }
 
     const requiredFields = ["address", "city", "state"];
 
     for (const field of requiredFields) {
-      if (!serviceLocation[field] || !String(serviceLocation[field]).trim()) {
-        throw createError(`${field} is required for Home Service`, 400);
+      if (
+        !serviceLocation[field] ||
+        !String(serviceLocation[field]).trim()
+      ) {
+        throw createError(
+          `${field} is required for Home Service`,
+          400
+        );
       }
     }
 
@@ -345,14 +428,17 @@ const resolveServiceLocation = async (serviceType, serviceLocation) => {
   if (!settings.shopLocation) {
     throw createError(
       "The current Shop Service location has not been configured",
-      400,
+      400
     );
   }
 
   const shopLocation = settings.shopLocation;
 
   if (!shopLocation.address || !shopLocation.city || !shopLocation.state) {
-    throw createError("The current Shop Service location is incomplete", 500);
+    throw createError(
+      "The current Shop Service location is incomplete",
+      500
+    );
   }
 
   // IMPORTANT:
@@ -436,7 +522,7 @@ const createBooking = async ({
 
   const resolvedLocation = await resolveServiceLocation(
     serviceType,
-    serviceLocation,
+    serviceLocation
   );
 
   // ============================================
@@ -568,7 +654,7 @@ const confirmBooking = async (bookingId, adminNotes = null) => {
   if (booking.status !== "Pending") {
     throw createError(
       `Only Pending bookings can be confirmed. Current status: ${booking.status}`,
-      400,
+      400
     );
   }
 
@@ -595,7 +681,18 @@ const confirmBooking = async (bookingId, adminNotes = null) => {
     booking.adminNotes = adminNotes?.trim() || null;
   }
 
-  return booking.save();
+  const savedBooking = await booking.save();
+
+  const emailBooking = await getBookingForEmail(
+    savedBooking._id
+  );
+
+  await sendBookingEmailSafely(
+    "confirmed",
+    emailBooking
+  );
+
+  return savedBooking;
 };
 
 // ============================================
@@ -618,7 +715,7 @@ const rescheduleBooking = async ({
   if (booking.status === "Cancelled" || booking.status === "Completed") {
     throw createError(
       `A ${booking.status.toLowerCase()} booking cannot be rescheduled`,
-      400,
+      400
     );
   }
 
@@ -663,7 +760,18 @@ const rescheduleBooking = async ({
     booking.adminNotes = adminNotes?.trim() || null;
   }
 
-  return booking.save();
+  const savedBooking = await booking.save();
+
+  const emailBooking = await getBookingForEmail(
+    savedBooking._id
+  );
+
+  await sendBookingEmailSafely(
+    "rescheduled",
+    emailBooking
+  );
+
+  return savedBooking;
 };
 
 // ============================================
@@ -692,13 +800,25 @@ const cancelBooking = async ({
 
   booking.status = "Cancelled";
 
-  booking.cancellationReason = cancellationReason?.trim() || null;
+  booking.cancellationReason =
+    cancellationReason?.trim() || null;
 
   if (adminNotes !== undefined) {
     booking.adminNotes = adminNotes?.trim() || null;
   }
 
-  return booking.save();
+  const savedBooking = await booking.save();
+
+  const emailBooking = await getBookingForEmail(
+    savedBooking._id
+  );
+
+  await sendBookingEmailSafely(
+    "cancelled",
+    emailBooking
+  );
+
+  return savedBooking;
 };
 
 // ============================================
@@ -716,7 +836,7 @@ const completeBooking = async (bookingId) => {
   if (booking.status !== "Confirmed") {
     throw createError(
       "Only Confirmed bookings can be marked as Completed",
-      400,
+      400
     );
   }
 
