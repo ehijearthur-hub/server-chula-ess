@@ -1,15 +1,31 @@
+const mongoose = require("mongoose");
+
 const Cart = require("../models/Cart");
 const Product = require("../models/Product");
+const Order = require("../models/Order");
+
+// ============================================
+// PREPARE CHECKOUT
+// ============================================
 
 exports.prepareCheckout = async (customerId, delivery) => {
   // 1. Validate delivery object
-  if (!delivery || !delivery.fullname || !delivery.phoneNumber || 
-      !delivery.address || !delivery.city || !delivery.state) {
+  if (
+    !delivery ||
+    !delivery.fullname ||
+    !delivery.phoneNumber ||
+    !delivery.address ||
+    !delivery.city ||
+    !delivery.state
+  ) {
     throw new Error("Complete delivery information is required");
   }
 
-  // 2. Get the customer's cart
-  const cart = await Cart.findOne({ customer: customerId });
+  // 2. Get customer's cart
+  const cart = await Cart.findOne({
+    customer: customerId,
+  });
+
   if (!cart || cart.items.length === 0) {
     throw new Error("Cart is empty");
   }
@@ -18,10 +34,14 @@ exports.prepareCheckout = async (customerId, delivery) => {
 
   // 3. Check every product in the cart
   for (const cartItem of cart.items) {
-    const product = await Product.findById(cartItem.product);
+    const product = await Product.findById(
+      cartItem.product
+    );
 
     if (!product) {
-      throw new Error("One or more products in the cart no longer exist");
+      throw new Error(
+        "One or more products in the cart no longer exist"
+      );
     }
 
     if (!product.isAvailable || product.is_deleted) {
@@ -36,7 +56,8 @@ exports.prepareCheckout = async (customerId, delivery) => {
       );
     }
 
-    const itemSubtotal = product.price * cartItem.quantity;
+    const itemSubtotal =
+      product.price * cartItem.quantity;
 
     orderItems.push({
       product: product._id,
@@ -48,7 +69,11 @@ exports.prepareCheckout = async (customerId, delivery) => {
   }
 
   // 4. Calculate totals
-  const subtotal = orderItems.reduce((total, item) => total + item.subtotal, 0);
+  const subtotal = orderItems.reduce(
+    (total, item) => total + item.subtotal,
+    0
+  );
+
   const deliveryFee = 0;
   const totalAmount = subtotal + deliveryFee;
 
@@ -60,4 +85,49 @@ exports.prepareCheckout = async (customerId, delivery) => {
     totalAmount,
     delivery,
   };
+};
+
+// ============================================
+// ADMIN: GET ALL ORDERS
+// ============================================
+
+exports.getAllOrders = async () => {
+  const orders = await Order.find()
+    .populate(
+      "customer",
+      "fullname email phoneNumber"
+    )
+    .populate(
+      "payment",
+      "reference amount status paidAt channel"
+    )
+    .sort({ createdAt: -1 });
+
+  return orders;
+};
+
+// ============================================
+// ADMIN: GET SINGLE ORDER
+// ============================================
+
+exports.getOrderById = async (id) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new Error("Invalid order ID");
+  }
+
+  const order = await Order.findById(id)
+    .populate(
+      "customer",
+      "fullname email phoneNumber"
+    )
+    .populate(
+      "payment",
+      "reference amount status paidAt channel"
+    );
+
+  if (!order) {
+    throw new Error("Order not found");
+  }
+
+  return order;
 };
