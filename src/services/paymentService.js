@@ -326,10 +326,59 @@ exports.verifyPayment = async ({
 // ============================================
 // GET PAYMENT BY REFERENCE
 // ============================================
-exports.getPaymentByReference = async (reference) => {
+exports.getPaymentByReference = async (
+  reference,
+  customerId
+) => {
   const payment = await Payment.findOne({
     reference,
+    customer: customerId,
   }).populate("order");
+
+  if (!payment) {
+    throw new Error("Payment not found");
+  }
+
+  return payment;
+};
+
+// ============================================
+// ADMIN: GET ALL PAYMENTS
+// ============================================
+
+exports.getAllPayments = async () => {
+  const payments = await Payment.find()
+    .populate(
+      "customer",
+      "fullname email phoneNumber"
+    )
+    .populate(
+      "order",
+      "items subtotal deliveryFee totalAmount paymentReference paymentStatus status createdAt"
+    )
+    .sort({ createdAt: -1 });
+
+  return payments;
+};
+
+// ============================================
+// ADMIN: GET SINGLE PAYMENT
+// ============================================
+
+exports.getPaymentById = async (id) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new Error("Invalid payment ID");
+  }
+
+  const payment = await Payment.findById(id)
+    .populate(
+      "customer",
+      "fullname email phoneNumber"
+    )
+    .populate(
+      "order",
+      "items subtotal deliveryFee totalAmount paymentReference paymentStatus status createdAt"
+    );
 
   if (!payment) {
     throw new Error("Payment not found");
