@@ -1,6 +1,9 @@
 const productService = require("../services/productService");
 
-// PUBLIC: Get all available wigs/products
+// ========================================
+// PUBLIC: GET ALL AVAILABLE PRODUCTS
+// ========================================
+
 exports.getProducts = async (req, res, next) => {
   try {
     const products = await productService.getProducts();
@@ -11,12 +14,16 @@ exports.getProducts = async (req, res, next) => {
   }
 };
 
-// PUBLIC: Get a single wig/product by ID
+// ========================================
+// PUBLIC: GET SINGLE AVAILABLE PRODUCT
+// ========================================
+
 exports.getProductById = async (req, res, next) => {
   try {
     const { productId } = req.params;
 
-    const product = await productService.getProductById(productId);
+    const product =
+      await productService.getProductById(productId);
 
     res.json(product);
   } catch (error) {
@@ -24,16 +31,64 @@ exports.getProductById = async (req, res, next) => {
   }
 };
 
-// ADMIN: Create/upload a new wig/product
+// ========================================
+// ADMIN: GET ALL PRODUCTS
+// Includes out-of-stock and archived
+// ========================================
+
+exports.getAdminProducts = async (
+  req,
+  res,
+  next
+) => {
+  try {
+    const products =
+      await productService.getAdminProducts();
+
+    res.json(products);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========================================
+// ADMIN: GET SINGLE PRODUCT
+// Includes out-of-stock and archived
+// ========================================
+
+exports.getAdminProductById = async (
+  req,
+  res,
+  next
+) => {
+  try {
+    const { productId } = req.params;
+
+    const product =
+      await productService.getAdminProductById(
+        productId
+      );
+
+    res.json(product);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ========================================
+// ADMIN: CREATE NEW PRODUCT
+// ========================================
+
 exports.createProduct = async (req, res, next) => {
   try {
     const productData = req.body;
-    const file = req.file;
+    const files = req.files;
 
-    const newProduct = await productService.createProduct(
-      productData,
-      file
-    );
+    const newProduct =
+      await productService.createProduct(
+        productData,
+        files
+      );
 
     res.status(201).json(newProduct);
   } catch (error) {
@@ -41,19 +96,27 @@ exports.createProduct = async (req, res, next) => {
   }
 };
 
-// ADMIN: Update an existing wig/product
-exports.updateProduct = async (req, res, next) => {
+// ========================================
+// ADMIN: UPDATE PRODUCT
+// ========================================
+
+exports.updateProduct = async (
+  req,
+  res,
+  next
+) => {
   try {
     const { productId } = req.params;
 
     const updateData = req.body;
-    const file = req.file;
+    const files = req.files;
 
-    const updatedProduct = await productService.updateProduct(
-      productId,
-      updateData,
-      file
-    );
+    const updatedProduct =
+      await productService.updateProduct(
+        productId,
+        updateData,
+        files
+      );
 
     res.json(updatedProduct);
   } catch (error) {
@@ -61,8 +124,15 @@ exports.updateProduct = async (req, res, next) => {
   }
 };
 
-// ADMIN: Delete/remove or deactivate a wig/product
-exports.deleteProduct = async (req, res, next) => {
+// ========================================
+// ADMIN: DELETE / ARCHIVE PRODUCT
+// ========================================
+
+exports.deleteProduct = async (
+  req,
+  res,
+  next
+) => {
   try {
     const { productId } = req.params;
 
