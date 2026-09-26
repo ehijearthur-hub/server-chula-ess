@@ -10,52 +10,122 @@ const {
 const { success } = require("../utils/response");
 const { asyncHandler } = require("../utils/helpers");
 
-// Create a new service
+// ============================================
+// CREATE SERVICE
+// ADMIN
+// ============================================
+
 const create = asyncHandler(async (req, res) => {
-  const service = await createService(req.body);
+  const service = await createService(
+    req.body
+  );
 
-  return success(res, 201, "Service created successfully", service);
+  return success(
+    res,
+    201,
+    "Service created successfully",
+    service
+  );
 });
 
-// Get all services
+// ============================================
+// GET ALL SERVICES
+// ADMIN
+// ============================================
+
 const getAll = asyncHandler(async (req, res) => {
-  const services = await getAllServices();
-
-  return success(res, 200, "Services retrieved successfully", services);
-});
-
-// Get active services for customers
-const getActive = asyncHandler(async (req, res) => {
-  const services = await getActiveServices();
+  const services =
+    await getAllServices();
 
   return success(
     res,
     200,
-    "Active services retrieved successfully",
+    "Services retrieved successfully",
     services
   );
 });
 
-// Get a single service
-const getOne = asyncHandler(async (req, res) => {
-  const service = await getServiceById(req.params.id);
+// ============================================
+// GET ACTIVE SERVICES
+// CUSTOMER
+// ============================================
 
-  return success(res, 200, "Service retrieved successfully", service);
-});
+const getActive = asyncHandler(
+  async (req, res) => {
+    const services =
+      await getActiveServices();
 
-// Update a service
-const update = asyncHandler(async (req, res) => {
-  const service = await updateService(req.params.id, req.body);
+    return success(
+      res,
+      200,
+      "Active services retrieved successfully",
+      services
+    );
+  }
+);
 
-  return success(res, 200, "Service updated successfully", service);
-});
+// ============================================
+// GET SINGLE SERVICE
+// ============================================
 
-// Deactivate a service
-const deactivate = asyncHandler(async (req, res) => {
-  const service = await deactivateService(req.params.id);
+const getOne = asyncHandler(
+  async (req, res) => {
+    const service =
+      await getServiceById(
+        req.params.id
+      );
 
-  return success(res, 200, "Service deactivated successfully", service);
-});
+    return success(
+      res,
+      200,
+      "Service retrieved successfully",
+      service
+    );
+  }
+);
+
+// ============================================
+// UPDATE SERVICE
+// ADMIN
+// ============================================
+
+const update = asyncHandler(
+  async (req, res) => {
+    const service =
+      await updateService(
+        req.params.id,
+        req.body
+      );
+
+    return success(
+      res,
+      200,
+      "Service updated successfully",
+      service
+    );
+  }
+);
+
+// ============================================
+// DEACTIVATE SERVICE
+// ADMIN
+// ============================================
+
+const deactivate = asyncHandler(
+  async (req, res) => {
+    const service =
+      await deactivateService(
+        req.params.id
+      );
+
+    return success(
+      res,
+      200,
+      "Service deactivated successfully",
+      service
+    );
+  }
+);
 
 module.exports = {
   create,

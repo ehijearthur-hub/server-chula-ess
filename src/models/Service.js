@@ -14,9 +14,24 @@ const serviceSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Legacy price field.
+    // Kept for backward compatibility.
+    // It mirrors the Shop price.
     price: {
       type: Number,
       required: true,
+      min: 0,
+    },
+
+    // Price when customer selects Shop Service
+    shopPrice: {
+      type: Number,
+      min: 0,
+    },
+
+    // Price when customer selects Home Service
+    homePrice: {
+      type: Number,
       min: 0,
     },
 
@@ -42,4 +57,6 @@ const serviceSchema = new mongoose.Schema(
   }
 );
 
-module.exports = mongoose.model("Service", serviceSchema);
+module.exports =
+  mongoose.models.Service ||
+  mongoose.model("Service", serviceSchema);

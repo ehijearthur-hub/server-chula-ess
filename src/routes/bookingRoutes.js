@@ -5,6 +5,7 @@ const {
   getMyBookings,
   getMyBookingById,
   getAll,
+  getStates,
   getById,
   confirm,
   reschedule,
@@ -20,8 +21,13 @@ const {
   cancelBookingValidator,
 } = require("../validators/bookingValidator");
 
-const { protect } = require("../middleware/authMiddleware");
-const { requireAdmin } = require("../middleware/adminMiddleware");
+const {
+  protect,
+} = require("../middleware/authMiddleware");
+
+const {
+  requireAdmin,
+} = require("../middleware/adminMiddleware");
 
 const router = express.Router();
 
@@ -31,8 +37,7 @@ const router = express.Router();
 
 // CREATE BOOKING
 // POST /api/bookings
-//
-// Customer must be logged in.
+
 router.post(
   "/",
   protect,
@@ -42,8 +47,7 @@ router.post(
 
 // GET MY BOOKINGS
 // GET /api/bookings/my
-//
-// Customer can only see their own bookings.
+
 router.get(
   "/my",
   protect,
@@ -52,8 +56,7 @@ router.get(
 
 // GET MY BOOKING BY ID
 // GET /api/bookings/my/:id
-//
-// Customer can only access their own booking.
+
 router.get(
   "/my/:id",
   protect,
@@ -65,8 +68,26 @@ router.get(
 // ADMIN ROUTES
 // ============================================
 
+// GET BOOKING STATES
+// GET /api/bookings/states
+//
+// Returns states currently represented in bookings.
+
+router.get(
+  "/states",
+  protect,
+  requireAdmin,
+  getStates
+);
+
 // GET ALL BOOKINGS
 // GET /api/bookings
+//
+// Optional query:
+// GET /api/bookings?state=Edo
+// GET /api/bookings?state=Delta
+// GET /api/bookings?state=All
+
 router.get(
   "/",
   protect,
@@ -76,6 +97,7 @@ router.get(
 
 // GET ANY BOOKING BY ID
 // GET /api/bookings/:id
+
 router.get(
   "/:id",
   protect,
@@ -86,6 +108,7 @@ router.get(
 
 // CONFIRM BOOKING
 // PATCH /api/bookings/:id/confirm
+
 router.patch(
   "/:id/confirm",
   protect,
@@ -96,6 +119,7 @@ router.patch(
 
 // RESCHEDULE BOOKING
 // PATCH /api/bookings/:id/reschedule
+
 router.patch(
   "/:id/reschedule",
   protect,
@@ -106,6 +130,7 @@ router.patch(
 
 // CANCEL BOOKING
 // PATCH /api/bookings/:id/cancel
+
 router.patch(
   "/:id/cancel",
   protect,
@@ -116,6 +141,7 @@ router.patch(
 
 // COMPLETE BOOKING
 // PATCH /api/bookings/:id/complete
+
 router.patch(
   "/:id/complete",
   protect,

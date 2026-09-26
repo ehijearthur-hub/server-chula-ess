@@ -2,8 +2,13 @@ const express = require("express");
 
 const router = express.Router();
 
-const { protect } = require("../middleware/authMiddleware");
-const { requireAdmin } = require("../middleware/adminMiddleware");
+const {
+  protect,
+} = require("../middleware/authMiddleware");
+
+const {
+  requireAdmin,
+} = require("../middleware/adminMiddleware");
 
 const {
   validate,
@@ -26,17 +31,31 @@ const {
 // ============================================
 
 // Get all active services
-router.get("/active", getActive);
+router.get(
+  "/active",
+  getActive
+);
 
 // Get a single service
-router.get("/:id", serviceIdValidator, validate, getOne);
+router.get(
+  "/:id",
+  serviceIdValidator,
+  validate,
+  getOne
+);
 
 // ============================================
 // ADMIN ROUTES
 // ============================================
 
-// Get all services, including inactive services
-router.get("/", protect, requireAdmin, getAll);
+// Get all services
+// Includes active and inactive services
+router.get(
+  "/",
+  protect,
+  requireAdmin,
+  getAll
+);
 
 // Create a new service
 router.post(
