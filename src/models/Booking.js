@@ -2,7 +2,9 @@ const mongoose = require("mongoose");
 
 const TIME_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+// ============================================
 // LOCATION SNAPSHOT SCHEMA
+// ============================================
 
 const locationSchema = new mongoose.Schema(
   {
@@ -51,14 +53,52 @@ const locationSchema = new mongoose.Schema(
   }
 );
 
+// ============================================
+// SERVICE PRICE SNAPSHOT SCHEMA
+// ============================================
+
+const servicePriceSnapshotSchema =
+  new mongoose.Schema(
+    {
+      service: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Service",
+        required: true,
+      },
+
+      name: {
+        type: String,
+        required: true,
+        trim: true,
+      },
+
+      price: {
+        type: Number,
+        required: true,
+        min: 0,
+      },
+
+      duration: {
+        type: Number,
+        required: true,
+        min: 1,
+      },
+    },
+    {
+      _id: false,
+    }
+  );
+
+// ============================================
 // BOOKING SCHEMA
+// ============================================
 
 const bookingSchema = new mongoose.Schema(
   {
+    // ============================================
     // CUSTOMER
+    // ============================================
 
-    // The authenticated customer who created
-    // this booking.
     customer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -66,15 +106,10 @@ const bookingSchema = new mongoose.Schema(
       index: true,
     },
 
+    // ============================================
     // SERVICES
+    // ============================================
 
-    // A customer can select ANY number of services.
-    //
-    // Example:
-    // [Nails, Pedicure, Cluster Lashes]
-    //
-    // The actual service information comes from
-    // the Service collection.
     services: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -83,23 +118,15 @@ const bookingSchema = new mongoose.Schema(
       },
     ],
 
-    // Total duration of all selected services.
-    //
-    // Example:
-    // Nails = 60 minutes
-    // Pedicure = 45 minutes
-    //
-    // totalDuration = 105 minutes
-    //
-    // This is used by the availability system.
     totalDuration: {
       type: Number,
       required: true,
       min: 1,
     },
 
-    
+    // ============================================
     // APPOINTMENT
+    // ============================================
 
     appointmentDate: {
       type: Date,
@@ -107,8 +134,6 @@ const bookingSchema = new mongoose.Schema(
       index: true,
     },
 
-    // Appointment start time.
-    // Example: "10:00"
     startTime: {
       type: String,
       required: true,
@@ -119,11 +144,6 @@ const bookingSchema = new mongoose.Schema(
       ],
     },
 
-    // Appointment end time.
-    // Example: "11:45"
-    //
-    // This is calculated from the start time and
-    // combined service duration.
     endTime: {
       type: String,
       required: true,
@@ -134,8 +154,9 @@ const bookingSchema = new mongoose.Schema(
       ],
     },
 
-
+    // ============================================
     // SERVICE TYPE
+    // ============================================
 
     serviceType: {
       type: String,
@@ -143,51 +164,63 @@ const bookingSchema = new mongoose.Schema(
       required: true,
     },
 
+    // ============================================
     // SERVICE LOCATION
+    // ============================================
 
-    // Stores the location where the appointment
-    // will actually take place.
-    //
-    // For Home Service:
-    // customer's supplied location.
-    //
-    // For Shop Service:
-    // snapshot of the Admin's current business
-    // location at the time of booking.
     serviceLocation: {
       type: locationSchema,
       required: true,
     },
 
+    // ============================================
     // CUSTOMER REQUIREMENTS
+    // ============================================
 
-    // Additional information supplied by the
-    // customer.
-    //
-    // Examples:
-    // "Simple nude nail design"
-    // "Medium almond nails"
-    // "Bring my own wig"
     additionalDetails: {
       type: String,
       trim: true,
       default: null,
     },
 
-    // BOOKING PRICE
-
-    // The applicable price for the booking.
+    // ============================================
+    // SERVICE PRICE SNAPSHOT
+    // ============================================
     //
-    // This can be determined/reviewed by the
-    // Admin because some services have flexible
-    // or starting prices.
+    // Stores the exact service prices used when
+    // this booking was created.
+    //
+    // This protects historical booking prices
+    // from future admin price changes.
+    //
+    // Example:
+    //
+    // Wig Installation → ₦25,000
+    // Cluster Lashes   → ₦13,000
+    //
+    // These prices stay attached to the booking
+    // even if the admin later changes the service
+    // prices.
+    // ============================================
+
+    servicePriceBreakdown: {
+      type: [servicePriceSnapshotSchema],
+      default: [],
+    },
+
+    // ============================================
+    // TOTAL BOOKING PRICE
+    // ============================================
+
     totalPrice: {
       type: Number,
       min: 0,
       default: 0,
     },
 
+    // ============================================
     // BOOKING STATUS
+    // ============================================
 
     status: {
       type: String,
@@ -202,11 +235,10 @@ const bookingSchema = new mongoose.Schema(
       index: true,
     },
 
-    
+    // ============================================
     // RESCHEDULING
+    // ============================================
 
-    // Stores the previous appointment information
-    // when an Admin reschedules a booking.
     rescheduledFrom: {
       date: {
         type: Date,
@@ -224,8 +256,9 @@ const bookingSchema = new mongoose.Schema(
       },
     },
 
-    
+    // ============================================
     // CANCELLATION
+    // ============================================
 
     cancellationReason: {
       type: String,
@@ -233,8 +266,9 @@ const bookingSchema = new mongoose.Schema(
       default: null,
     },
 
-    
+    // ============================================
     // ADMIN NOTES
+    // ============================================
 
     adminNotes: {
       type: String,
@@ -247,17 +281,17 @@ const bookingSchema = new mongoose.Schema(
   }
 );
 
-
+// ============================================
 // INDEXES
+// ============================================
 
-// Useful for finding bookings for a particular
-// customer on a particular date.
+// Customer bookings by date
 bookingSchema.index({
   customer: 1,
   appointmentDate: 1,
 });
 
-// Useful when checking appointment conflicts.
+// Appointment conflict checks
 bookingSchema.index({
   appointmentDate: 1,
   startTime: 1,
@@ -265,18 +299,27 @@ bookingSchema.index({
   status: 1,
 });
 
+// Admin booking filtering by state
+bookingSchema.index({
+  "serviceLocation.state": 1,
+});
 
+// ============================================
 // VALIDATION
+// ============================================
 
 bookingSchema.pre("validate", function () {
   // A booking must contain at least one service.
-  if (!this.services || this.services.length === 0) {
+  if (
+    !this.services ||
+    this.services.length === 0
+  ) {
     throw new Error(
       "A booking must contain at least one service"
     );
   }
 
-  // Make sure appointment time is valid.
+  // Start time must be earlier than end time.
   if (this.startTime && this.endTime) {
     if (this.startTime >= this.endTime) {
       throw new Error(
@@ -285,7 +328,7 @@ bookingSchema.pre("validate", function () {
     }
   }
 
-  // Home Service requires a customer-provided location.
+  // Home Service requires location.
   if (
     this.serviceType === "Home" &&
     !this.serviceLocation
@@ -295,9 +338,7 @@ bookingSchema.pre("validate", function () {
     );
   }
 
-  // Shop Service also needs a location because
-  // the current business location is stored
-  // as a snapshot on the booking.
+  // Shop Service also requires a location snapshot.
   if (
     this.serviceType === "Shop" &&
     !this.serviceLocation
@@ -306,9 +347,24 @@ bookingSchema.pre("validate", function () {
       "Service location is required for Shop Service"
     );
   }
+
+  // Make sure price snapshots exist for the
+  // selected services on newly created bookings.
+  if (
+    this.isNew &&
+    (!this.servicePriceBreakdown ||
+      this.servicePriceBreakdown.length === 0)
+  ) {
+    throw new Error(
+      "Service price breakdown is required for a new booking"
+    );
+  }
 });
 
-module.exports = mongoose.model(
-  "Booking",
-  bookingSchema
-);
+// ============================================
+// MODEL EXPORT
+// ============================================
+
+module.exports =
+  mongoose.models.Booking ||
+  mongoose.model("Booking", bookingSchema);

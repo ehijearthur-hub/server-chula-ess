@@ -38,7 +38,9 @@ const normalizeDate = (date) => {
  */
 const validateTimeFormat = (time, fieldName) => {
   if (typeof time !== "string" || !TIME_REGEX.test(time)) {
-    const error = new Error(`${fieldName} must be in HH:mm format`);
+    const error = new Error(
+      `${fieldName} must be in HH:mm format`
+    );
 
     error.statusCode = 400;
     throw error;
@@ -80,6 +82,7 @@ const minutesToTime = (minutes) => {
 const createError = (message, statusCode = 400) => {
   const error = new Error(message);
   error.statusCode = statusCode;
+
   return error;
 };
 
@@ -93,10 +96,13 @@ const createError = (message, statusCode = 400) => {
  */
 const getBookingForEmail = async (bookingId) => {
   return Booking.findById(bookingId)
-    .populate("customer", "fullname email phoneNumber")
+    .populate(
+      "customer",
+      "fullname email phoneNumber"
+    )
     .populate(
       "services",
-      "name description price duration category"
+      "name description price shopPrice homePrice duration category"
     );
 };
 
@@ -109,7 +115,11 @@ const sendBookingEmailSafely = async (
   booking
 ) => {
   try {
-    if (!booking || !booking.customer || !booking.customer.email) {
+    if (
+      !booking ||
+      !booking.customer ||
+      !booking.customer.email
+    ) {
       console.error(
         `Booking ${emailType} email skipped: customer email not found`
       );
@@ -162,7 +172,10 @@ const sendBookingEmailSafely = async (
  * Guest booking is NOT allowed in the MVP.
  */
 const validateCustomerId = (customerId) => {
-  if (!customerId || !mongoose.Types.ObjectId.isValid(customerId)) {
+  if (
+    !customerId ||
+    !mongoose.Types.ObjectId.isValid(customerId)
+  ) {
     throw createError("Invalid customer ID", 400);
   }
 };
@@ -182,21 +195,39 @@ const validateCustomerId = (customerId) => {
  * - Every service must be active.
  */
 const getSelectedServices = async (serviceIds) => {
-  if (!Array.isArray(serviceIds) || serviceIds.length === 0) {
-    throw createError("At least one service must be selected", 400);
+  if (
+    !Array.isArray(serviceIds) ||
+    serviceIds.length === 0
+  ) {
+    throw createError(
+      "At least one service must be selected",
+      400
+    );
   }
 
   // Detect duplicate service IDs.
-  const uniqueServiceIds = [...new Set(serviceIds.map((id) => String(id)))];
+  const uniqueServiceIds = [
+    ...new Set(
+      serviceIds.map((id) => String(id))
+    ),
+  ];
 
-  if (uniqueServiceIds.length !== serviceIds.length) {
-    throw createError("A service cannot be selected more than once", 400);
+  if (
+    uniqueServiceIds.length !== serviceIds.length
+  ) {
+    throw createError(
+      "A service cannot be selected more than once",
+      400
+    );
   }
 
   // Validate every ID before querying MongoDB.
   for (const serviceId of uniqueServiceIds) {
     if (!mongoose.Types.ObjectId.isValid(serviceId)) {
-      throw createError(`Invalid service ID: ${serviceId}`, 400);
+      throw createError(
+        `Invalid service ID: ${serviceId}`,
+        400
+      );
     }
   }
 
@@ -206,11 +237,18 @@ const getSelectedServices = async (serviceIds) => {
     },
   });
 
-  if (services.length !== uniqueServiceIds.length) {
-    throw createError("One or more selected services were not found", 404);
+  if (
+    services.length !== uniqueServiceIds.length
+  ) {
+    throw createError(
+      "One or more selected services were not found",
+      404
+    );
   }
 
-  const inactiveService = services.find((service) => !service.isActive);
+  const inactiveService = services.find(
+    (service) => !service.isActive
+  );
 
   if (inactiveService) {
     throw createError(
@@ -227,32 +265,103 @@ const getSelectedServices = async (serviceIds) => {
 // ============================================
 
 /**
- * Calculate:
+ * Calculate total duration and total price.
  *
- * 1. Combined service duration
- * 2. Combined service price
+ * Shop:
+ * Uses shopPrice.
  *
- * Example:
+ * Home:
+ * Uses homePrice.
  *
- * Nails       = 60 mins / ₦10,000
- * Pedicure    = 45 mins / ₦5,000
+ * Legacy fallback:
+ * If an older service does not yet have shopPrice/homePrice,
+ * the existing price field is used.
  *
- * Total       = 105 mins / ₦15,000
+ * The returned servicePriceBreakdown is saved into the
+ * Booking document so historical bookings keep the price
+ * that was actually charged at the time of booking.
  */
-const calculateBookingDetails = (services) => {
+const calculateBookingDetails = (
+  services,
+  serviceType
+) => {
+  if (!["Home", "Shop"].includes(serviceType)) {
+    throw createError(
+      "Service type must be either Home or Shop",
+      400
+    );
+  }
+
   const totalDuration = services.reduce(
-    (total, service) => total + service.duration,
+    (total, service) =>
+      total + Number(service.duration),
     0
   );
 
-  const totalPrice = services.reduce(
-    (total, service) => total + service.price,
-    0
+  const servicePriceBreakdown = services.map(
+    (service) => {
+      let price;
+
+      // ------------------------------------------
+      // HOME SERVICE PRICE
+      // ------------------------------------------
+
+      if (serviceType === "Home") {
+        price =
+          service.homePrice ??
+          service.shopPrice ??
+          service.price;
+      }
+
+      // ------------------------------------------
+      // SHOP SERVICE PRICE
+      // ------------------------------------------
+
+      if (serviceType === "Shop") {
+        price =
+          service.shopPrice ??
+          service.price;
+      }
+
+      // ------------------------------------------
+      // VALIDATE PRICE
+      // ------------------------------------------
+
+      if (
+        price === undefined ||
+        price === null ||
+        Number.isNaN(Number(price))
+      ) {
+        throw createError(
+          `Price is not configured for service "${service.name}"`,
+          400
+        );
+      }
+
+      return {
+        service: service._id,
+        name: service.name,
+        price: Number(price),
+        duration: Number(service.duration),
+      };
+    }
   );
+
+  // --------------------------------------------
+  // TOTAL PRICE
+  // --------------------------------------------
+
+  const totalPrice =
+    servicePriceBreakdown.reduce(
+      (total, item) =>
+        total + item.price,
+      0
+    );
 
   return {
     totalDuration,
     totalPrice,
+    servicePriceBreakdown,
   };
 };
 
@@ -265,10 +374,14 @@ const calculateBookingDetails = (services) => {
  *
  * startTime + totalDuration
  */
-const calculateEndTime = (startTime, totalDuration) => {
+const calculateEndTime = (
+  startTime,
+  totalDuration
+) => {
   const startMinutes = timeToMinutes(startTime);
 
-  const endMinutes = startMinutes + totalDuration;
+  const endMinutes =
+    startMinutes + totalDuration;
 
   // Prevent appointments from going beyond 23:59.
   if (endMinutes > 23 * 60 + 59) {
@@ -290,13 +403,11 @@ const calculateEndTime = (startTime, totalDuration) => {
  *
  * The actual availability logic lives in:
  *
- * availability.service.js
+ * availabilityService.js
  *
  * This function simply calls that service and
  * converts an unavailable result into an error
  * suitable for the booking flow.
- *
- * This prevents duplicate availability logic.
  */
 const ensureSlotAvailable = async ({
   date,
@@ -313,11 +424,15 @@ const ensureSlotAvailable = async ({
 
   if (!result.available) {
     const statusCode =
-      result.reason === "Requested time conflicts with an existing booking"
+      result.reason ===
+      "Requested time conflicts with an existing booking"
         ? 409
         : 400;
 
-    throw createError(result.reason, statusCode);
+    throw createError(
+      result.reason,
+      statusCode
+    );
   }
 
   return result;
@@ -361,7 +476,10 @@ const getBusinessSettings = async () => {
  * SHOP:
  * Get the current Admin-managed business location.
  */
-const resolveServiceLocation = async (serviceType, serviceLocation) => {
+const resolveServiceLocation = async (
+  serviceType,
+  serviceLocation
+) => {
   if (!["Home", "Shop"].includes(serviceType)) {
     throw createError(
       "Service type must be either Home or Shop",
@@ -369,7 +487,8 @@ const resolveServiceLocation = async (serviceType, serviceLocation) => {
     );
   }
 
-  const settings = await getBusinessSettings();
+  const settings =
+    await getBusinessSettings();
 
   // ============================================
   // HOME SERVICE
@@ -390,12 +509,18 @@ const resolveServiceLocation = async (serviceType, serviceLocation) => {
       );
     }
 
-    const requiredFields = ["address", "city", "state"];
+    const requiredFields = [
+      "address",
+      "city",
+      "state",
+    ];
 
     for (const field of requiredFields) {
       if (
         !serviceLocation[field] ||
-        !String(serviceLocation[field]).trim()
+        !String(
+          serviceLocation[field]
+        ).trim()
       ) {
         throw createError(
           `${field} is required for Home Service`,
@@ -405,19 +530,30 @@ const resolveServiceLocation = async (serviceType, serviceLocation) => {
     }
 
     return {
-      address: serviceLocation.address.trim(),
+      address:
+        serviceLocation.address.trim(),
 
-      city: serviceLocation.city.trim(),
+      city:
+        serviceLocation.city.trim(),
 
-      state: serviceLocation.state.trim(),
+      state:
+        serviceLocation.state.trim(),
 
-      landmark: serviceLocation.landmark?.trim() || null,
+      landmark:
+        serviceLocation.landmark?.trim() ||
+        null,
 
-      additionalInfo: serviceLocation.additionalInfo?.trim() || null,
+      additionalInfo:
+        serviceLocation.additionalInfo?.trim() ||
+        null,
 
-      latitude: serviceLocation.latitude ?? null,
+      latitude:
+        serviceLocation.latitude ??
+        null,
 
-      longitude: serviceLocation.longitude ?? null,
+      longitude:
+        serviceLocation.longitude ??
+        null,
     };
   }
 
@@ -432,22 +568,29 @@ const resolveServiceLocation = async (serviceType, serviceLocation) => {
     );
   }
 
-  const shopLocation = settings.shopLocation;
+  const shopLocation =
+    settings.shopLocation;
 
-  if (!shopLocation.address || !shopLocation.city || !shopLocation.state) {
+  if (
+    !shopLocation.address ||
+    !shopLocation.city ||
+    !shopLocation.state
+  ) {
     throw createError(
       "The current Shop Service location is incomplete",
       500
     );
   }
 
-  // IMPORTANT:
-  //
-  // We use the Admin's current location rather
-  // than trusting a location sent by the customer.
-  //
-  // This creates a snapshot of the current location
-  // inside the Booking document.
+  /**
+   * IMPORTANT:
+   *
+   * We use the Admin's current location rather
+   * than trusting a location sent by the customer.
+   *
+   * This creates a snapshot of the current location
+   * inside the Booking document.
+   */
   return {
     address: shopLocation.address,
 
@@ -455,13 +598,16 @@ const resolveServiceLocation = async (serviceType, serviceLocation) => {
 
     state: shopLocation.state,
 
-    landmark: shopLocation.landmark ?? null,
+    landmark:
+      shopLocation.landmark ?? null,
 
     additionalInfo: null,
 
-    latitude: shopLocation.latitude ?? null,
+    latitude:
+      shopLocation.latitude ?? null,
 
-    longitude: shopLocation.longitude ?? null,
+    longitude:
+      shopLocation.longitude ?? null,
   };
 };
 
@@ -489,41 +635,85 @@ const createBooking = async ({
   // DATE
   // ============================================
 
-  const normalizedDate = normalizeDate(appointmentDate);
+  const normalizedDate =
+    normalizeDate(
+      appointmentDate
+    );
 
   // ============================================
   // TIME
   // ============================================
 
-  validateTimeFormat(startTime, "Appointment start time");
+  validateTimeFormat(
+    startTime,
+    "Appointment start time"
+  );
+
+  // ============================================
+  // SERVICE TYPE
+  // ============================================
+
+  if (!["Home", "Shop"].includes(serviceType)) {
+    throw createError(
+      "Service type must be either Home or Shop",
+      400
+    );
+  }
 
   // ============================================
   // SERVICES
   // ============================================
 
-  const selectedServices = await getSelectedServices(services);
+  const selectedServices =
+    await getSelectedServices(
+      services
+    );
 
   // ============================================
   // CALCULATE DURATION + PRICE
   // ============================================
 
-  const { totalDuration, totalPrice } =
-    calculateBookingDetails(selectedServices);
+  /**
+   * IMPORTANT:
+   *
+   * serviceType is passed here so the system
+   * knows whether to use:
+   *
+   * Home  -> homePrice
+   * Shop  -> shopPrice
+   *
+   * servicePriceBreakdown is also returned so
+   * we can snapshot the exact price used.
+   */
+  const {
+    totalDuration,
+    totalPrice,
+    servicePriceBreakdown,
+  } =
+    calculateBookingDetails(
+      selectedServices,
+      serviceType
+    );
 
   // ============================================
   // CALCULATE END TIME
   // ============================================
 
-  const endTime = calculateEndTime(startTime, totalDuration);
+  const endTime =
+    calculateEndTime(
+      startTime,
+      totalDuration
+    );
 
   // ============================================
   // SERVICE LOCATION
   // ============================================
 
-  const resolvedLocation = await resolveServiceLocation(
-    serviceType,
-    serviceLocation
-  );
+  const resolvedLocation =
+    await resolveServiceLocation(
+      serviceType,
+      serviceLocation
+    );
 
   // ============================================
   // AVAILABILITY
@@ -539,38 +729,87 @@ const createBooking = async ({
   // CREATE BOOKING
   // ============================================
 
-  const booking = await Booking.create({
-    // Authenticated customer.
-    customer: customerId,
+  const booking =
+    await Booking.create({
+      // ----------------------------------------
+      // Authenticated customer
+      // ----------------------------------------
 
-    // Selected services.
-    services: selectedServices.map((service) => service._id),
+      customer: customerId,
 
-    // Combined service duration.
-    totalDuration,
+      // ----------------------------------------
+      // Selected services
+      // ----------------------------------------
 
-    // Appointment details.
-    appointmentDate: normalizedDate,
+      services:
+        selectedServices.map(
+          (service) => service._id
+        ),
 
-    startTime,
+      // ----------------------------------------
+      // Combined service duration
+      // ----------------------------------------
 
-    endTime,
+      totalDuration,
 
-    // Service type.
-    serviceType,
+      // ----------------------------------------
+      // Appointment details
+      // ----------------------------------------
 
-    // Resolved/snapshotted location.
-    serviceLocation: resolvedLocation,
+      appointmentDate:
+        normalizedDate,
 
-    // Optional customer requirements.
-    additionalDetails: additionalDetails?.trim() || null,
+      startTime,
 
-    // Calculated total price.
-    totalPrice,
+      endTime,
 
-    // New bookings start as Pending.
-    status: "Pending",
-  });
+      // ----------------------------------------
+      // Service type
+      // ----------------------------------------
+
+      serviceType,
+
+      // ----------------------------------------
+      // Resolved/snapshotted location
+      // ----------------------------------------
+
+      serviceLocation:
+        resolvedLocation,
+
+      // ----------------------------------------
+      // Optional customer requirements
+      // ----------------------------------------
+
+      additionalDetails:
+        additionalDetails?.trim() ||
+        null,
+
+      // ----------------------------------------
+      // Calculated total price
+      // ----------------------------------------
+
+      totalPrice,
+
+      // ----------------------------------------
+      // PRICE SNAPSHOT
+      // ----------------------------------------
+      //
+      // This preserves the exact price that
+      // the customer booked at.
+      //
+      // Future changes to Service.homePrice
+      // or Service.shopPrice will NOT change
+      // this historical booking.
+      // ----------------------------------------
+
+      servicePriceBreakdown,
+
+      // ----------------------------------------
+      // New bookings start as Pending
+      // ----------------------------------------
+
+      status: "Pending",
+    });
 
   return booking;
 };
@@ -579,9 +818,15 @@ const createBooking = async ({
 // GET BOOKING BY ID
 // ============================================
 
-const getBookingById = async (bookingId, customerId = null) => {
+const getBookingById = async (
+  bookingId,
+  customerId = null
+) => {
   if (!mongoose.Types.ObjectId.isValid(bookingId)) {
-    throw createError("Invalid booking ID", 400);
+    throw createError(
+      "Invalid booking ID",
+      400
+    );
   }
 
   const query = {
@@ -596,12 +841,22 @@ const getBookingById = async (bookingId, customerId = null) => {
     query.customer = customerId;
   }
 
-  const booking = await Booking.findOne(query)
-    .populate("customer", "fullname email phoneNumber role")
-    .populate("services", "name description price duration category");
+  const booking =
+    await Booking.findOne(query)
+      .populate(
+        "customer",
+        "fullname email phoneNumber role"
+      )
+      .populate(
+        "services",
+        "name description price shopPrice homePrice duration category"
+      );
 
   if (!booking) {
-    throw createError("Booking not found", 404);
+    throw createError(
+      "Booking not found",
+      404
+    );
   }
 
   return booking;
@@ -611,13 +866,18 @@ const getBookingById = async (bookingId, customerId = null) => {
 // GET CUSTOMER BOOKINGS
 // ============================================
 
-const getCustomerBookings = async (customerId) => {
+const getCustomerBookings = async (
+  customerId
+) => {
   validateCustomerId(customerId);
 
   return Booking.find({
     customer: customerId,
   })
-    .populate("services", "name description price duration category")
+    .populate(
+      "services",
+      "name description price shopPrice homePrice duration category"
+    )
     .sort({
       appointmentDate: -1,
       startTime: -1,
@@ -629,10 +889,54 @@ const getCustomerBookings = async (customerId) => {
 // ADMIN
 // ============================================
 
-const getAllBookings = async () => {
-  return Booking.find()
-    .populate("customer", "fullname email phoneNumber role")
-    .populate("services", "name description price duration category")
+const getAllBookings = async (
+  state = null
+) => {
+  const filter = {};
+
+  // ==========================================
+  // OPTIONAL STATE FILTER
+  // ==========================================
+
+  if (
+    state &&
+    typeof state === "string" &&
+    state.trim() &&
+    state.trim().toLowerCase() !== "all"
+  ) {
+    const normalizedState =
+      state.trim();
+
+    // Escape special RegExp characters.
+    const escapedState =
+      normalizedState.replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&"
+      );
+
+    // Exact state match, but case-insensitive.
+    //
+    // Edo
+    // edo
+    // EDO
+    //
+    // will all match Edo.
+    filter["serviceLocation.state"] =
+      new RegExp(
+        `^${escapedState}$`,
+        "i"
+      );
+  }
+
+  return Booking.find(filter)
+    .populate(
+      "customer",
+      "fullname email phoneNumber role"
+    )
+    .populate(
+      "services",
+      "name description price shopPrice homePrice duration category"
+    )
     .sort({
       appointmentDate: 1,
       startTime: 1,
@@ -640,15 +944,50 @@ const getAllBookings = async () => {
 };
 
 // ============================================
+// GET BOOKING STATES
+// ADMIN
+// ============================================
+
+const getBookingStates =
+  async () => {
+    const states =
+      await Booking.distinct(
+        "serviceLocation.state"
+      );
+
+    return states
+      .filter(
+        (state) =>
+          typeof state === "string" &&
+          state.trim().length > 0
+      )
+      .map((state) =>
+        state.trim()
+      )
+      .sort((a, b) =>
+        a.localeCompare(b)
+      );
+  };
+
+// ============================================
 // CONFIRM BOOKING
 // ADMIN
 // ============================================
 
-const confirmBooking = async (bookingId, adminNotes = null) => {
-  const booking = await Booking.findById(bookingId);
+const confirmBooking = async (
+  bookingId,
+  adminNotes = null
+) => {
+  const booking =
+    await Booking.findById(
+      bookingId
+    );
 
   if (!booking) {
-    throw createError("Booking not found", 404);
+    throw createError(
+      "Booking not found",
+      404
+    );
   }
 
   if (booking.status !== "Pending") {
@@ -672,20 +1011,25 @@ const confirmBooking = async (bookingId, adminNotes = null) => {
 
     endTime: booking.endTime,
 
-    excludeBookingId: booking._id,
+    excludeBookingId:
+      booking._id,
   });
 
   booking.status = "Confirmed";
 
   if (adminNotes !== undefined) {
-    booking.adminNotes = adminNotes?.trim() || null;
+    booking.adminNotes =
+      adminNotes?.trim() ||
+      null;
   }
 
-  const savedBooking = await booking.save();
+  const savedBooking =
+    await booking.save();
 
-  const emailBooking = await getBookingForEmail(
-    savedBooking._id
-  );
+  const emailBooking =
+    await getBookingForEmail(
+      savedBooking._id
+    );
 
   await sendBookingEmailSafely(
     "confirmed",
@@ -706,25 +1050,42 @@ const rescheduleBooking = async ({
   newStartTime,
   adminNotes = null,
 }) => {
-  const booking = await Booking.findById(bookingId);
+  const booking =
+    await Booking.findById(
+      bookingId
+    );
 
   if (!booking) {
-    throw createError("Booking not found", 404);
+    throw createError(
+      "Booking not found",
+      404
+    );
   }
 
-  if (booking.status === "Cancelled" || booking.status === "Completed") {
+  if (
+    booking.status === "Cancelled" ||
+    booking.status === "Completed"
+  ) {
     throw createError(
       `A ${booking.status.toLowerCase()} booking cannot be rescheduled`,
       400
     );
   }
 
-  const normalizedDate = normalizeDate(newDate);
+  const normalizedDate =
+    normalizeDate(newDate);
 
-  validateTimeFormat(newStartTime, "New appointment start time");
+  validateTimeFormat(
+    newStartTime,
+    "New appointment start time"
+  );
 
   // Duration does NOT change when rescheduling.
-  const newEndTime = calculateEndTime(newStartTime, booking.totalDuration);
+  const newEndTime =
+    calculateEndTime(
+      newStartTime,
+      booking.totalDuration
+    );
 
   // Check the new slot while excluding
   // the booking currently being rescheduled.
@@ -735,7 +1096,8 @@ const rescheduleBooking = async ({
 
     endTime: newEndTime,
 
-    excludeBookingId: booking._id,
+    excludeBookingId:
+      booking._id,
   });
 
   // Preserve the old appointment details.
@@ -748,23 +1110,30 @@ const rescheduleBooking = async ({
   };
 
   // Apply new appointment details.
-  booking.appointmentDate = normalizedDate;
+  booking.appointmentDate =
+    normalizedDate;
 
-  booking.startTime = newStartTime;
+  booking.startTime =
+    newStartTime;
 
-  booking.endTime = newEndTime;
+  booking.endTime =
+    newEndTime;
 
   booking.status = "Rescheduled";
 
   if (adminNotes !== undefined) {
-    booking.adminNotes = adminNotes?.trim() || null;
+    booking.adminNotes =
+      adminNotes?.trim() ||
+      null;
   }
 
-  const savedBooking = await booking.save();
+  const savedBooking =
+    await booking.save();
 
-  const emailBooking = await getBookingForEmail(
-    savedBooking._id
-  );
+  const emailBooking =
+    await getBookingForEmail(
+      savedBooking._id
+    );
 
   await sendBookingEmailSafely(
     "rescheduled",
@@ -784,34 +1153,51 @@ const cancelBooking = async ({
   cancellationReason = null,
   adminNotes = null,
 }) => {
-  const booking = await Booking.findById(bookingId);
+  const booking =
+    await Booking.findById(
+      bookingId
+    );
 
   if (!booking) {
-    throw createError("Booking not found", 404);
+    throw createError(
+      "Booking not found",
+      404
+    );
   }
 
   if (booking.status === "Cancelled") {
-    throw createError("Booking is already cancelled", 400);
+    throw createError(
+      "Booking is already cancelled",
+      400
+    );
   }
 
   if (booking.status === "Completed") {
-    throw createError("A completed booking cannot be cancelled", 400);
+    throw createError(
+      "A completed booking cannot be cancelled",
+      400
+    );
   }
 
   booking.status = "Cancelled";
 
   booking.cancellationReason =
-    cancellationReason?.trim() || null;
+    cancellationReason?.trim() ||
+    null;
 
   if (adminNotes !== undefined) {
-    booking.adminNotes = adminNotes?.trim() || null;
+    booking.adminNotes =
+      adminNotes?.trim() ||
+      null;
   }
 
-  const savedBooking = await booking.save();
+  const savedBooking =
+    await booking.save();
 
-  const emailBooking = await getBookingForEmail(
-    savedBooking._id
-  );
+  const emailBooking =
+    await getBookingForEmail(
+      savedBooking._id
+    );
 
   await sendBookingEmailSafely(
     "cancelled",
@@ -826,11 +1212,19 @@ const cancelBooking = async ({
 // ADMIN
 // ============================================
 
-const completeBooking = async (bookingId) => {
-  const booking = await Booking.findById(bookingId);
+const completeBooking = async (
+  bookingId
+) => {
+  const booking =
+    await Booking.findById(
+      bookingId
+    );
 
   if (!booking) {
-    throw createError("Booking not found", 404);
+    throw createError(
+      "Booking not found",
+      404
+    );
   }
 
   if (booking.status !== "Confirmed") {
@@ -854,6 +1248,7 @@ module.exports = {
   getBookingById,
   getCustomerBookings,
   getAllBookings,
+  getBookingStates,
   confirmBooking,
   rescheduleBooking,
   cancelBooking,
