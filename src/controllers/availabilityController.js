@@ -1,6 +1,7 @@
 const {
   createAvailability,
   getAvailabilityByDate,
+  getPublicAvailability,
   getAllAvailability,
   updateAvailability,
   deleteAvailability,
@@ -30,6 +31,22 @@ const getByDate = asyncHandler(async (req, res) => {
   const availability = await getAvailabilityByDate(req.params.date);
 
   return success(res, 200, "Availability retrieved successfully", availability);
+});
+
+// ============================================
+// GET PUBLIC AVAILABILITY
+// CUSTOMER BOOKING
+// ============================================
+
+const getPublic = asyncHandler(async (req, res) => {
+  const availability = await getPublicAvailability();
+
+  return success(
+    res,
+    200,
+    "Public availability retrieved successfully",
+    availability,
+  );
 });
 
 // ============================================
@@ -95,6 +112,7 @@ const remove = asyncHandler(async (req, res) => {
 module.exports = {
   create,
   getByDate,
+  getPublic,
   getAll,
   checkSlot,
   update,

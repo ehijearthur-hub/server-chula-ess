@@ -16,6 +16,7 @@ const {
 const {
   create,
   getByDate,
+  getPublic,
   getAll,
   checkSlot,
   update,
@@ -25,6 +26,12 @@ const {
 // ============================================
 // PUBLIC ROUTES
 // ============================================
+
+// Get future availability records for customer booking
+router.get(
+  "/public",
+  getPublic
+);
 
 // Get availability for a specific date
 router.get(
