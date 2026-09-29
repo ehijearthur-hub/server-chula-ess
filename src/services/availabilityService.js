@@ -216,7 +216,25 @@ const getAvailabilityByDate = async (date) => {
 };
 
 // ============================================
+// GET PUBLIC AVAILABILITY
+// CUSTOMER BOOKING
+// ============================================
+
+const getPublicAvailability = async () => {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+
+  return Availability.find({
+    date: { $gte: today },
+    isAvailable: true,
+  })
+    .select("date startTime endTime isAvailable blockedPeriods")
+    .sort({ date: 1 });
+};
+
+// ============================================
 // GET ALL AVAILABILITY
+// ADMIN
 // ============================================
 
 const getAllAvailability = async () => {
@@ -460,6 +478,7 @@ const checkSlotAvailability = async ({
 module.exports = {
   createAvailability,
   getAvailabilityByDate,
+  getPublicAvailability,
   getAllAvailability,
   updateAvailability,
   deleteAvailability,
