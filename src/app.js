@@ -13,6 +13,7 @@ const cartRoutes = require("./routes/cartRoutes");
 const orderRoutes = require("./routes/orderRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const testimonialRoutes = require("./routes/testimonialRoutes");
+const chatRoutes = require("./routes/chatRoutes");
 
 // Middleware
 const notFound = require("./middleware/notFoundMiddleware");
@@ -79,6 +80,9 @@ app.use("/api/payments", paymentRoutes);
 
 // Testimonials
 app.use("/api/testimonials", testimonialRoutes);
+
+// chat
+app.use("/api/chat", chatRoutes);
 
 // ============================================
 // ERROR HANDLING
